@@ -319,22 +319,22 @@ async function syncQuestionBankToGithub(message = "Update question bank") {
 
   const bank = readQuestionBank();
   const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+  const githubHeaders = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "BPSC-Daily-MCQ/1.0"
+  };
   const current = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "BPSC-Daily-MCQ/1.0"
-    }
+    headers: githubHeaders
   });
   const currentData = current.ok ? await current.json() : {};
   const content = Buffer.from(`${JSON.stringify(bank, null, 2)}\n`, "utf8").toString("base64");
   const commit = await fetch(apiUrl, {
     method: "PUT",
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...githubHeaders,
       Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "User-Agent": "BPSC-Daily-MCQ/1.0"
+      "Content-Type": "application/json"
     },
     body: JSON.stringify({
       message,
@@ -346,7 +346,10 @@ async function syncQuestionBankToGithub(message = "Update question bank") {
 
   if (!commit.ok) {
     const detail = await commit.text();
-    throw new Error(detail);
+    const authHint = commit.status === 404
+      ? `GitHub returned 404 for ${repo}/${filePath} on ${branch}. Check that GITHUB_TOKEN has Contents read/write access to this exact repository and that the branch exists.`
+      : "GitHub rejected the question bank sync.";
+    throw new Error(`${authHint} Detail: ${detail}`);
   }
 
   const result = await commit.json();
