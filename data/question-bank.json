@@ -1,8 +1,62 @@
 {
   "version": 2,
-  "updatedAt": "2026-05-23T19:18:35.207Z",
+  "updatedAt": "2026-05-23T19:34:52.746Z",
   "notes": "Curated PYQ question bank. Add only verified BPSC/UPSC/State PCS questions or carefully paraphrased items where redistribution rights are clear.",
   "questions": [
+    {
+      "id": "qb-1779564892707-3952896934",
+      "exam": "BPSC",
+      "year": "2014",
+      "paper": "2",
+      "subject": "polity",
+      "topic": "cell",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "what is cell?",
+      "options": [
+        "building block",
+        "no",
+        "yes",
+        "po"
+      ],
+      "answer": "yes",
+      "explanation": "ok",
+      "sourceUrl": "",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T19:34:52.707Z",
+      "updatedAt": "2026-05-23T19:34:52.707Z"
+    },
+    {
+      "id": "qb-1779556710329-1513905544",
+      "exam": "BPSC",
+      "year": "2013",
+      "paper": "72",
+      "subject": "polity",
+      "topic": "Testing",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "What is test",
+      "options": [
+        "a",
+        "b",
+        "c",
+        "fd"
+      ],
+      "answer": "b",
+      "explanation": "ok",
+      "sourceUrl": "no",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T17:18:30.330Z",
+      "updatedAt": "2026-05-23T17:18:30.330Z"
+    },
     {
       "id": "qb-1779563915207-920964818",
       "exam": "BPSC",
@@ -56,33 +110,6 @@
       "tags": [],
       "createdAt": "2026-05-23T19:15:53.165Z",
       "updatedAt": "2026-05-23T19:15:53.165Z"
-    },
-    {
-      "id": "qb-1779556710329-1513905544",
-      "exam": "BPSC",
-      "year": "2013",
-      "paper": "72",
-      "subject": "polity",
-      "topic": "Testing",
-      "level": "bpsc",
-      "levels": [
-        "bpsc"
-      ],
-      "difficulty": "medium",
-      "question": "What is test",
-      "options": [
-        "a",
-        "b",
-        "c",
-        "fd"
-      ],
-      "answer": "b",
-      "explanation": "ok",
-      "sourceUrl": "no",
-      "status": "approved",
-      "tags": [],
-      "createdAt": "2026-05-23T17:18:30.330Z",
-      "updatedAt": "2026-05-23T17:18:30.330Z"
     }
   ]
 }
