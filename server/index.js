@@ -3,9 +3,9 @@ import cors from "cors";
 import Parser from "rss-parser";
 import path from "path";
 import fs from "fs";
-import os from "os";
 import { fileURLToPath } from "url";
 import { sourceTopics, subjects } from "./questionBank.js";
+import { createQuestionStore } from "./questionStore.js";
 
 const app = express();
 const parser = new Parser({
@@ -20,17 +20,13 @@ const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@123";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "1234567";
 const DEFAULT_GITHUB_REPO = "vinay25mit/LastTimeStudy";
 const DEFAULT_GITHUB_BRANCH = "daily-mcq";
-const DEFAULT_GITHUB_QUESTION_BANK_PATH = "data/question-bank.json";
 const PIB_RSS = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1";
 const DD_NEWS_URL = "https://ddnews.gov.in/en/";
 const WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DEFAULT_QUESTION_BANK_PATH = path.join(__dirname, "..", "data", "question-bank.json");
-const CONFIGURED_QUESTION_BANK_PATH = process.env.QUESTION_BANK_PATH ||
-  path.join(process.env.DATA_DIR || (process.env.RENDER ? "/var/data" : path.join(__dirname, "..", "data")), "question-bank.json");
-const FALLBACK_QUESTION_BANK_PATH = path.join(os.tmpdir(), "daily-mcq-question-bank.json");
-let activeQuestionBankPath = CONFIGURED_QUESTION_BANK_PATH;
+const questionStore = createQuestionStore({ dirname: __dirname });
+const { readQuestionBank, writeQuestionBank, getGithubFiles } = questionStore;
 const JOB_SOURCES = [
   {
     name: "MyJobUpdates",
@@ -257,57 +253,10 @@ function normalizeSubjects(value) {
   return selected.length ? selected : subjects.map((subject) => subject.id);
 }
 
-function readQuestionBank() {
-  ensureQuestionBankFile();
-
-  if (!fs.existsSync(activeQuestionBankPath)) {
-    return { version: 1, updatedAt: new Date().toISOString(), notes: "", questions: [] };
-  }
-
-  const raw = fs.readFileSync(activeQuestionBankPath, "utf8");
-  const data = JSON.parse(raw);
-  return {
-    version: data.version || 1,
-    updatedAt: data.updatedAt || null,
-    notes: data.notes || "",
-    questions: Array.isArray(data.questions) ? data.questions : []
-  };
-}
-
-function ensureQuestionBankFile() {
-  if (fs.existsSync(activeQuestionBankPath)) return;
-
-  try {
-    fs.mkdirSync(path.dirname(activeQuestionBankPath), { recursive: true });
-  } catch (error) {
-    if (error.code !== "EACCES" && error.code !== "EROFS") throw error;
-    activeQuestionBankPath = FALLBACK_QUESTION_BANK_PATH;
-    fs.mkdirSync(path.dirname(activeQuestionBankPath), { recursive: true });
-  }
-
-  if (activeQuestionBankPath !== DEFAULT_QUESTION_BANK_PATH && fs.existsSync(DEFAULT_QUESTION_BANK_PATH)) {
-    fs.copyFileSync(DEFAULT_QUESTION_BANK_PATH, activeQuestionBankPath);
-  }
-}
-
-function writeQuestionBank(data) {
-  const next = {
-    version: data.version || 1,
-    updatedAt: new Date().toISOString(),
-    notes: data.notes || "",
-    questions: data.questions || []
-  };
-
-  ensureQuestionBankFile();
-  fs.writeFileSync(activeQuestionBankPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
-  return next;
-}
-
 async function syncQuestionBankToGithub(message = "Update question bank") {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPO || DEFAULT_GITHUB_REPO;
   const branch = process.env.GITHUB_BRANCH || DEFAULT_GITHUB_BRANCH;
-  const filePath = process.env.GITHUB_QUESTION_BANK_PATH || DEFAULT_GITHUB_QUESTION_BANK_PATH;
 
   if (!token) {
     return {
@@ -317,49 +266,59 @@ async function syncQuestionBankToGithub(message = "Update question bank") {
     };
   }
 
-  const bank = readQuestionBank();
-  const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
   const githubHeaders = {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
     "User-Agent": "BPSC-Daily-MCQ/1.0"
   };
-  const current = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
-    headers: githubHeaders
-  });
-  const currentData = current.ok ? await current.json() : {};
-  const content = Buffer.from(`${JSON.stringify(bank, null, 2)}\n`, "utf8").toString("base64");
-  const commit = await fetch(apiUrl, {
-    method: "PUT",
-    headers: {
-      ...githubHeaders,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      message,
-      content,
-      branch,
-      sha: currentData.sha
-    })
-  });
+  const files = getGithubFiles();
+  const commits = [];
 
-  if (!commit.ok) {
-    const detail = await commit.text();
-    const authHint = commit.status === 404
-      ? `GitHub returned 404 for ${repo}/${filePath} on ${branch}. Check that GITHUB_TOKEN has Contents read/write access to this exact repository and that the branch exists.`
-      : "GitHub rejected the question bank sync.";
-    throw new Error(`${authHint} Detail: ${detail}`);
+  for (const file of files) {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${file.path}`;
+    const current = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+      headers: githubHeaders
+    });
+    const currentData = current.ok ? await current.json() : {};
+    const commit = await fetch(apiUrl, {
+      method: "PUT",
+      headers: {
+        ...githubHeaders,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: `${message}: ${file.path}`,
+        content: Buffer.from(file.content, "utf8").toString("base64"),
+        branch,
+        sha: currentData.sha
+      })
+    });
+
+    if (!commit.ok) {
+      const detail = await commit.text();
+      const authHint = commit.status === 404
+        ? `GitHub returned 404 for ${repo}/${file.path} on ${branch}. Check that GITHUB_TOKEN has Contents read/write access to this exact repository and that the branch exists.`
+        : "GitHub rejected the question bank sync.";
+      throw new Error(`${authHint} Detail: ${detail}`);
+    }
+
+    const result = await commit.json();
+    commits.push({
+      path: file.path,
+      commit: result.commit?.html_url,
+      content: result.content?.html_url
+    });
   }
 
-  const result = await commit.json();
   return {
     ok: true,
     configured: true,
     repo,
     branch,
-    commit: result.commit?.html_url,
-    content: result.content?.html_url
+    commit: commits.at(-1)?.commit,
+    content: commits.at(-1)?.content,
+    files: commits
   };
 }
 

@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "updatedAt": "2026-05-23T19:18:35.207Z",
+  "notes": "Curated PYQ question bank. Add only verified BPSC/UPSC/State PCS questions or carefully paraphrased items where redistribution rights are clear.",
+  "count": 3,
+  "subjects": [
+    {
+      "id": "polity",
+      "slug": "polity",
+      "count": 1,
+      "topics": [
+        {
+          "name": "Testing",
+          "slug": "testing",
+          "file": "polity/testing.json",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "science-tech",
+      "slug": "science-tech",
+      "count": 2,
+      "topics": [
+        {
+          "name": "cell",
+          "slug": "cell",
+          "file": "science-tech/cell.json",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

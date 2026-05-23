@@ -23,7 +23,5 @@ services:
         value: vinay25mit/LastTimeStudy
       - key: GITHUB_BRANCH
         value: daily-mcq
-      - key: GITHUB_QUESTION_BANK_PATH
-        value: data/question-bank.json
       - key: GITHUB_TOKEN
         sync: false
