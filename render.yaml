@@ -19,3 +19,11 @@ services:
         value: admin@123
       - key: ADMIN_PASSWORD
         value: 1234567
+      - key: GITHUB_REPO
+        value: vinay25mit/LastTimeStudy
+      - key: GITHUB_BRANCH
+        value: daily-mcq
+      - key: GITHUB_QUESTION_BANK_PATH
+        value: data/question-bank.json
+      - key: GITHUB_TOKEN
+        sync: false

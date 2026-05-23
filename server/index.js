@@ -17,6 +17,9 @@ const parser = new Parser({
 const PORT = process.env.PORT || 5000;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@123";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "1234567";
+const DEFAULT_GITHUB_REPO = "vinay25mit/LastTimeStudy";
+const DEFAULT_GITHUB_BRANCH = "daily-mcq";
+const DEFAULT_GITHUB_QUESTION_BANK_PATH = "data/question-bank.json";
 const PIB_RSS = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1";
 const DD_NEWS_URL = "https://ddnews.gov.in/en/";
 const WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/";
@@ -289,6 +292,63 @@ function writeQuestionBank(data) {
   fs.mkdirSync(path.dirname(QUESTION_BANK_PATH), { recursive: true });
   fs.writeFileSync(QUESTION_BANK_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   return next;
+}
+
+async function syncQuestionBankToGithub(message = "Update question bank") {
+  const token = process.env.GITHUB_TOKEN;
+  const repo = process.env.GITHUB_REPO || DEFAULT_GITHUB_REPO;
+  const branch = process.env.GITHUB_BRANCH || DEFAULT_GITHUB_BRANCH;
+  const filePath = process.env.GITHUB_QUESTION_BANK_PATH || DEFAULT_GITHUB_QUESTION_BANK_PATH;
+
+  if (!token) {
+    return {
+      ok: false,
+      configured: false,
+      error: "GitHub sync needs GITHUB_TOKEN on Render. Repo and branch are already set by default."
+    };
+  }
+
+  const bank = readQuestionBank();
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+  const current = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "BPSC-Daily-MCQ/1.0"
+    }
+  });
+  const currentData = current.ok ? await current.json() : {};
+  const content = Buffer.from(`${JSON.stringify(bank, null, 2)}\n`, "utf8").toString("base64");
+  const commit = await fetch(apiUrl, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "BPSC-Daily-MCQ/1.0"
+    },
+    body: JSON.stringify({
+      message,
+      content,
+      branch,
+      sha: currentData.sha
+    })
+  });
+
+  if (!commit.ok) {
+    const detail = await commit.text();
+    throw new Error(detail);
+  }
+
+  const result = await commit.json();
+  return {
+    ok: true,
+    configured: true,
+    repo,
+    branch,
+    commit: result.commit?.html_url,
+    content: result.content?.html_url
+  };
 }
 
 function normalizeQuestionPayload(payload) {
@@ -635,7 +695,7 @@ app.get("/api/question-bank", (req, res) => {
   res.json({ ...bank, count: questions.length, questions });
 });
 
-app.post("/api/question-bank", requireAdmin, (req, res) => {
+app.post("/api/question-bank", requireAdmin, async (req, res) => {
   try {
     const question = normalizeQuestionPayload(req.body);
     const bank = readQuestionBank();
@@ -648,13 +708,20 @@ app.post("/api/question-bank", requireAdmin, (req, res) => {
     }
 
     const saved = writeQuestionBank(bank);
-    res.status(existingIndex >= 0 ? 200 : 201).json({ question, count: saved.questions.length });
+    let githubSync;
+    try {
+      githubSync = await syncQuestionBankToGithub(existingIndex >= 0 ? "Update admin question" : "Add admin question");
+    } catch (error) {
+      githubSync = { ok: false, configured: true, error: error.message };
+    }
+
+    res.status(existingIndex >= 0 ? 200 : 201).json({ question, count: saved.questions.length, githubSync });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-app.post("/api/question-bank/import", requireAdmin, (req, res) => {
+app.post("/api/question-bank/import", requireAdmin, async (req, res) => {
   try {
     const incoming = Array.isArray(req.body.questions) ? req.body.questions : [];
     const normalized = incoming.map(normalizeQuestionPayload);
@@ -666,60 +733,27 @@ app.post("/api/question-bank/import", requireAdmin, (req, res) => {
     }
 
     const saved = writeQuestionBank({ ...bank, questions: [...byId.values()] });
-    res.json({ imported: normalized.length, count: saved.questions.length });
+    let githubSync;
+    try {
+      githubSync = await syncQuestionBankToGithub("Import admin questions");
+    } catch (error) {
+      githubSync = { ok: false, configured: true, error: error.message };
+    }
+
+    res.json({ imported: normalized.length, count: saved.questions.length, githubSync });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
 app.post("/api/question-bank/github-sync", requireAdmin, async (req, res) => {
-  const token = process.env.GITHUB_TOKEN;
-  const repo = process.env.GITHUB_REPO;
-  const branch = process.env.GITHUB_BRANCH || "main";
-  const filePath = process.env.GITHUB_QUESTION_BANK_PATH || "data/question-bank.json";
-
-  if (!token || !repo) {
-    res.status(400).json({
-      error: "GitHub sync is not configured. Set GITHUB_TOKEN and GITHUB_REPO=owner/repo before starting the server."
-    });
-    return;
-  }
-
   try {
-    const bank = readQuestionBank();
-    const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
-    const current = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "BPSC-Daily-MCQ/1.0"
-      }
-    });
-    const currentData = current.ok ? await current.json() : {};
-    const content = Buffer.from(`${JSON.stringify(bank, null, 2)}\n`, "utf8").toString("base64");
-    const commit = await fetch(apiUrl, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json",
-        "User-Agent": "BPSC-Daily-MCQ/1.0"
-      },
-      body: JSON.stringify({
-        message: req.body.message || "Update question bank",
-        content,
-        branch,
-        sha: currentData.sha
-      })
-    });
-
-    if (!commit.ok) {
-      const detail = await commit.text();
-      throw new Error(detail);
+    const result = await syncQuestionBankToGithub(req.body.message || "Update question bank");
+    if (!result.configured) {
+      res.status(400).json(result);
+      return;
     }
-
-    const result = await commit.json();
-    res.json({ ok: true, commit: result.commit?.html_url, content: result.content?.html_url });
+    res.json(result);
   } catch (error) {
     res.status(502).json({ error: "GitHub sync failed.", detail: error.message });
   }

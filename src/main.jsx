@@ -37,6 +37,12 @@ function resetAdminQuestion(previous) {
   };
 }
 
+function describeGithubSync(sync) {
+  if (!sync) return "";
+  if (sync.ok) return ` Synced to GitHub: ${sync.commit || sync.content}`;
+  return ` GitHub sync pending: ${sync.error || "configure GITHUB_TOKEN on Render."}`;
+}
+
 async function readJsonResponse(response) {
   const text = await response.text();
   try {
@@ -202,7 +208,7 @@ function App() {
       return;
     }
 
-    setBankMessage("Question saved to local question bank.");
+    setBankMessage(`Question saved.${describeGithubSync(data.githubSync)}`);
     setAdminQuestion(resetAdminQuestion);
     loadQuestionBank();
   }
@@ -228,7 +234,7 @@ function App() {
         return;
       }
 
-      setBankMessage(`Uploaded ${data.imported} questions.`);
+      setBankMessage(`Uploaded ${data.imported} questions.${describeGithubSync(data.githubSync)}`);
       loadQuestionBank();
     } catch {
       setBankMessage("Upload failed. Select a valid JSON file.");
