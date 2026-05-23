@@ -77,6 +77,81 @@ const fallbackJobs = [
   }
 ];
 
+const fallbackQuizQuestions = [
+  {
+    id: "fallback-polity-constitution",
+    subject: "polity",
+    topic: "Polity & Governance",
+    level: "bpsc",
+    levels: ["bpsc", "upsc"],
+    difficulty: "medium",
+    question: "Which feature is associated with the Constitution of India?",
+    options: ["Federal system with unitary bias", "Single-party presidential rule", "Hereditary executive authority", "Abolition of judicial review"],
+    answer: "Federal system with unitary bias",
+    explanation: "The Constitution creates a federal structure while giving the Union strong powers in several areas."
+  },
+  {
+    id: "fallback-bihar-history-nalanda",
+    subject: "bihar-history",
+    topic: "Bihar History & Culture",
+    level: "bpsc",
+    levels: ["bpsc"],
+    difficulty: "medium",
+    question: "Nalanda Mahavihara is best associated with which historical theme?",
+    options: ["Ancient centre of learning", "Mughal revenue settlement", "Maratha naval base", "Colonial textile mill"],
+    answer: "Ancient centre of learning",
+    explanation: "Nalanda was a major ancient monastic university in Bihar."
+  },
+  {
+    id: "fallback-geography-kosi",
+    subject: "geography",
+    topic: "Geography",
+    level: "bpsc",
+    levels: ["bpsc"],
+    difficulty: "medium",
+    question: "The Kosi River is especially important for Bihar because it is linked with which issue?",
+    options: ["Frequent flooding and course changes", "Desertification of western Bihar", "Tidal waves from the Arabian Sea", "Volcanic activity"],
+    answer: "Frequent flooding and course changes",
+    explanation: "The Kosi is known for shifting channels and serious flood risk in north Bihar."
+  },
+  {
+    id: "fallback-economy-rbi",
+    subject: "economy",
+    topic: "Economy",
+    level: "bpsc",
+    levels: ["bpsc", "upsc"],
+    difficulty: "medium",
+    question: "Which institution is responsible for monetary policy in India?",
+    options: ["Reserve Bank of India", "Election Commission of India", "Finance Commission", "Comptroller and Auditor General of India"],
+    answer: "Reserve Bank of India",
+    explanation: "The Reserve Bank of India is India's central bank and conducts monetary policy."
+  },
+  {
+    id: "fallback-environment-tiger",
+    subject: "environment",
+    topic: "Environment",
+    level: "bpsc",
+    levels: ["bpsc", "upsc"],
+    difficulty: "medium",
+    question: "Project Tiger primarily aims to conserve which species?",
+    options: ["Bengal tiger", "Ganges river dolphin", "Great Indian bustard", "Snow leopard"],
+    answer: "Bengal tiger",
+    explanation: "Project Tiger was launched to protect tiger populations and their habitats."
+  },
+  {
+    id: "fallback-current-upi",
+    subject: "current-affairs",
+    topic: "Current Affairs",
+    level: "bpsc",
+    levels: ["bpsc", "upsc"],
+    difficulty: "medium",
+    question: "UPI in India is most closely associated with which area?",
+    options: ["Digital payments", "Satellite launch vehicles", "Forest conservation", "Agricultural soil testing"],
+    answer: "Digital payments",
+    explanation: "Unified Payments Interface is a real-time digital payment system in India."
+  }
+];
+
 function cleanText(value = "") {
   return String(value)
     .replace(/<[^>]+>/g, " ")
@@ -270,6 +345,21 @@ function selectBankQuestions({ selectedSubjects, count, level, difficulty, rando
     ...question,
     serial: index + 1,
     levels: question.levels || [question.level],
+    options: shuffle(question.options, random)
+  }));
+}
+
+function selectFallbackQuizQuestions({ selectedSubjects, count, level, random, offset = 0 }) {
+  const eligible = fallbackQuizQuestions.filter((question) =>
+    selectedSubjects.includes(question.subject) &&
+    (question.levels || [question.level]).includes(level)
+  );
+  const pool = eligible.length ? eligible : fallbackQuizQuestions;
+
+  return shuffle(pool, random).slice(0, count).map((question, index) => ({
+    ...question,
+    id: `${question.id}-${offset + index + 1}`,
+    serial: offset + index + 1,
     options: shuffle(question.options, random)
   }));
 }
@@ -656,32 +746,55 @@ app.post("/api/quiz", async (req, res) => {
   const seed = hashSeed(`${mode}-${difficulty}-${level}-${selectedSubjects.join(",")}-${Date.now()}`);
   const random = seededRandom(seed);
 
+  const bankQuestions = selectBankQuestions({ selectedSubjects, count, level, difficulty, random });
+  let liveQuestions = [];
+  let warning = null;
+
+  if (bankQuestions.length < count) {
+    try {
+      liveQuestions = await buildDynamicQuestionPool({ selectedSubjects, count: count - bankQuestions.length, level, difficulty, random });
+    } catch (error) {
+      warning = `Live sources unavailable: ${error.message}`;
+    }
+  }
+
   try {
-    const bankQuestions = selectBankQuestions({ selectedSubjects, count, level, difficulty, random });
-    const liveQuestions = bankQuestions.length < count
-      ? await buildDynamicQuestionPool({ selectedSubjects, count: count - bankQuestions.length, level, difficulty, random })
-      : [];
     const selected = [...bankQuestions, ...liveQuestions].map((question, index) => ({
       ...question,
       serial: index + 1
     }));
+    const fallbackQuestions = selected.length < count
+      ? selectFallbackQuizQuestions({ selectedSubjects, count: count - selected.length, level, random, offset: selected.length })
+      : [];
+    const questions = [...selected, ...fallbackQuestions];
 
     res.json({
       mode,
       difficulty,
       level,
       subjects: selectedSubjects,
-      count: selected.length,
+      count: questions.length,
       minutes,
       generatedAt: new Date().toISOString(),
-      sourceMode: bankQuestions.length ? "question-bank+live-api" : "live-api",
-      sources: ["Curated Question Bank", "Wikipedia REST API", "PIB RSS", "DD News"],
-      questions: selected
+      sourceMode: fallbackQuestions.length ? "question-bank+fallback" : bankQuestions.length ? "question-bank+live-api" : "live-api",
+      sources: ["Curated Question Bank", "Wikipedia REST API", "PIB RSS", "DD News", "Built-in fallback"],
+      warning,
+      questions
     });
   } catch (error) {
-    res.status(502).json({
-      error: "Unable to generate live-source questions right now.",
-      detail: error.message
+    const questions = selectFallbackQuizQuestions({ selectedSubjects, count, level, random });
+    res.json({
+      mode,
+      difficulty,
+      level,
+      subjects: selectedSubjects,
+      count: questions.length,
+      minutes,
+      generatedAt: new Date().toISOString(),
+      sourceMode: "fallback",
+      sources: ["Built-in fallback"],
+      warning: `Fallback quiz used: ${error.message}`,
+      questions
     });
   }
 });

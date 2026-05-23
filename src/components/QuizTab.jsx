@@ -5,6 +5,7 @@ export function QuizTab({
   answers,
   loading,
   quiz,
+  quizMessage,
   score,
   settings,
   setAnswers,
@@ -88,7 +89,7 @@ export function QuizTab({
           {loading ? "Generating..." : "Generate test"}
         </button>
 
-        {quiz && (
+        {quiz?.questions?.length > 0 && (
           <div className="score-box">
             <CheckCircle2 size={18} />
             <span>{score}/{quiz.questions.length} answered correctly</span>
@@ -101,6 +102,7 @@ export function QuizTab({
           <div className="empty-state">
             <h2>Set your test and begin</h2>
             <p>Questions are generated from live source APIs for the selected subjects and exam level.</p>
+            {quizMessage && <p className="error-text">{quizMessage}</p>}
           </div>
         ) : (
           <>
@@ -108,6 +110,7 @@ export function QuizTab({
               <div>
                 <p className="eyebrow">{quiz.level?.toUpperCase()} - {quiz.mode} quiz - {quiz.difficulty}</p>
                 <h2>{quiz.questions.length} questions</h2>
+                {quizMessage && <p className="muted">{quizMessage}</p>}
               </div>
               <button className="ghost" onClick={startQuiz}>
                 <RotateCcw size={17} />
@@ -116,7 +119,7 @@ export function QuizTab({
             </div>
 
             <div className="questions">
-              {quiz.questions.map((question) => (
+              {(quiz.questions || []).map((question) => (
                 <article className="question-card" key={question.id}>
                   <div className="question-meta">
                     <span>Q{question.serial}</span>
@@ -125,7 +128,7 @@ export function QuizTab({
                   </div>
                   <h3>{question.question}</h3>
                   <div className="options">
-                    {question.options.map((option) => {
+                    {(question.options || []).map((option) => {
                       const selected = answers[question.id] === option;
                       const correct = selected && option === question.answer;
                       const wrong = selected && option !== question.answer;

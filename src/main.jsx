@@ -37,9 +37,19 @@ function resetAdminQuestion(previous) {
   };
 }
 
+async function readJsonResponse(response) {
+  const text = await response.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(response.ok ? "Server returned an invalid response." : `Server returned ${response.status}.`);
+  }
+}
+
 function App() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [quiz, setQuiz] = useState(null);
+  const [quizMessage, setQuizMessage] = useState("");
   const [answers, setAnswers] = useState({});
   const [startedAt, setStartedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -79,7 +89,7 @@ function App() {
   }, [now, quiz, settings.minutes, startedAt]);
 
   const score = useMemo(() => {
-    if (!quiz) return 0;
+    if (!quiz?.questions?.length) return 0;
     return quiz.questions.reduce((total, question) => total + (answers[question.id] === question.answer ? 1 : 0), 0);
   }, [answers, quiz]);
 
@@ -100,16 +110,35 @@ function App() {
 
   async function startQuiz() {
     setLoading(true);
-    const response = await fetch(`${API_BASE}/api/quiz`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings)
-    });
-    const data = await response.json();
-    setQuiz(data);
-    setAnswers({});
-    setStartedAt(Date.now());
-    setLoading(false);
+    setQuizMessage("");
+
+    try {
+      const response = await fetch(`${API_BASE}/api/quiz`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings)
+      });
+      const data = await readJsonResponse(response);
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to generate quiz.");
+      }
+
+      if (!Array.isArray(data.questions) || !data.questions.length) {
+        throw new Error(data.error || "No questions were returned. Add questions in the admin section or try again.");
+      }
+
+      setQuiz(data);
+      setAnswers({});
+      setStartedAt(Date.now());
+      setQuizMessage(data.warning || "");
+    } catch (error) {
+      setQuiz(null);
+      setStartedAt(null);
+      setQuizMessage(error.message || "Unable to generate quiz.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function searchJobs(event) {
@@ -233,6 +262,7 @@ function App() {
             quiz={quiz}
             score={score}
             settings={settings}
+            quizMessage={quizMessage}
             setAnswers={setAnswers}
             setSettings={setSettings}
             startQuiz={startQuiz}
