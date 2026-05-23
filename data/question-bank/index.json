@@ -1,14 +1,20 @@
 {
   "version": 2,
-  "updatedAt": "2026-05-23T19:18:35.207Z",
+  "updatedAt": "2026-05-23T19:34:52.743Z",
   "notes": "Curated PYQ question bank. Add only verified BPSC/UPSC/State PCS questions or carefully paraphrased items where redistribution rights are clear.",
-  "count": 3,
+  "count": 4,
   "subjects": [
     {
       "id": "polity",
       "slug": "polity",
-      "count": 1,
+      "count": 2,
       "topics": [
+        {
+          "name": "cell",
+          "slug": "cell",
+          "file": "polity/cell.json",
+          "count": 1
+        },
         {
           "name": "Testing",
           "slug": "testing",
