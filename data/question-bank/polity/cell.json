@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "updatedAt": "2026-05-23T19:34:52.708Z",
+  "subject": "polity",
+  "topic": "cell",
+  "count": 1,
+  "questions": [
+    {
+      "id": "qb-1779564892707-3952896934",
+      "exam": "BPSC",
+      "year": "2014",
+      "paper": "2",
+      "subject": "polity",
+      "topic": "cell",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "what is cell?",
+      "options": [
+        "building block",
+        "no",
+        "yes",
+        "po"
+      ],
+      "answer": "yes",
+      "explanation": "ok",
+      "sourceUrl": "",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T19:34:52.707Z",
+      "updatedAt": "2026-05-23T19:34:52.707Z"
+    }
+  ]
+}
