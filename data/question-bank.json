@@ -1,8 +1,62 @@
 {
   "version": 1,
-  "updatedAt": "2026-05-23T17:18:30.330Z",
+  "updatedAt": "2026-05-23T19:18:35.207Z",
   "notes": "Curated PYQ question bank. Add only verified BPSC/UPSC/State PCS questions or carefully paraphrased items where redistribution rights are clear.",
   "questions": [
+    {
+      "id": "qb-1779563915207-920964818",
+      "exam": "BPSC",
+      "year": "2015",
+      "paper": "2",
+      "subject": "science-tech",
+      "topic": "cell",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "largest cell",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "answer": "2",
+      "explanation": "",
+      "sourceUrl": "",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T19:18:35.207Z",
+      "updatedAt": "2026-05-23T19:18:35.207Z"
+    },
+    {
+      "id": "qb-1779563753165-473799335",
+      "exam": "BPSC",
+      "year": "2013",
+      "paper": "3",
+      "subject": "science-tech",
+      "topic": "cell",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "Suicidal Bag of Cell",
+      "options": [
+        "lysosomes",
+        "lipid",
+        "protein",
+        "minerals"
+      ],
+      "answer": "lysosomes",
+      "explanation": "fact",
+      "sourceUrl": "",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T19:15:53.165Z",
+      "updatedAt": "2026-05-23T19:15:53.165Z"
+    },
     {
       "id": "qb-1779556710329-1513905544",
       "exam": "BPSC",
