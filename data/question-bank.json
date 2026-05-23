@@ -1,6 +1,34 @@
 {
   "version": 1,
-  "updatedAt": "2026-05-23T00:00:00.000Z",
+  "updatedAt": "2026-05-23T17:18:30.330Z",
   "notes": "Curated PYQ question bank. Add only verified BPSC/UPSC/State PCS questions or carefully paraphrased items where redistribution rights are clear.",
-  "questions": []
+  "questions": [
+    {
+      "id": "qb-1779556710329-1513905544",
+      "exam": "BPSC",
+      "year": "2013",
+      "paper": "72",
+      "subject": "polity",
+      "topic": "Testing",
+      "level": "bpsc",
+      "levels": [
+        "bpsc"
+      ],
+      "difficulty": "medium",
+      "question": "What is test",
+      "options": [
+        "a",
+        "b",
+        "c",
+        "fd"
+      ],
+      "answer": "b",
+      "explanation": "ok",
+      "sourceUrl": "no",
+      "status": "approved",
+      "tags": [],
+      "createdAt": "2026-05-23T17:18:30.330Z",
+      "updatedAt": "2026-05-23T17:18:30.330Z"
+    }
+  ]
 }
