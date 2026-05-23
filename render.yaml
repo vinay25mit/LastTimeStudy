@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bpsc-daily-mcq
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: question-bank
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_EMAIL
+        value: admin@123
+      - key: ADMIN_PASSWORD
+        value: 1234567

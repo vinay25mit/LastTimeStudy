@@ -22,7 +22,9 @@ const DD_NEWS_URL = "https://ddnews.gov.in/en/";
 const WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const QUESTION_BANK_PATH = path.join(__dirname, "..", "data", "question-bank.json");
+const DEFAULT_QUESTION_BANK_PATH = path.join(__dirname, "..", "data", "question-bank.json");
+const QUESTION_BANK_PATH = process.env.QUESTION_BANK_PATH ||
+  path.join(process.env.DATA_DIR || (process.env.RENDER ? "/var/data" : path.join(__dirname, "..", "data")), "question-bank.json");
 const JOB_SOURCES = [
   {
     name: "MyJobUpdates",
@@ -175,6 +177,8 @@ function normalizeSubjects(value) {
 }
 
 function readQuestionBank() {
+  ensureQuestionBankFile();
+
   if (!fs.existsSync(QUESTION_BANK_PATH)) {
     return { version: 1, updatedAt: new Date().toISOString(), notes: "", questions: [] };
   }
@@ -187,6 +191,16 @@ function readQuestionBank() {
     notes: data.notes || "",
     questions: Array.isArray(data.questions) ? data.questions : []
   };
+}
+
+function ensureQuestionBankFile() {
+  if (fs.existsSync(QUESTION_BANK_PATH)) return;
+
+  fs.mkdirSync(path.dirname(QUESTION_BANK_PATH), { recursive: true });
+
+  if (QUESTION_BANK_PATH !== DEFAULT_QUESTION_BANK_PATH && fs.existsSync(DEFAULT_QUESTION_BANK_PATH)) {
+    fs.copyFileSync(DEFAULT_QUESTION_BANK_PATH, QUESTION_BANK_PATH);
+  }
 }
 
 function writeQuestionBank(data) {
