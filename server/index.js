@@ -3,6 +3,7 @@ import cors from "cors";
 import Parser from "rss-parser";
 import path from "path";
 import fs from "fs";
+import os from "os";
 import { fileURLToPath } from "url";
 import { sourceTopics, subjects } from "./questionBank.js";
 
@@ -26,8 +27,10 @@ const WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_QUESTION_BANK_PATH = path.join(__dirname, "..", "data", "question-bank.json");
-const QUESTION_BANK_PATH = process.env.QUESTION_BANK_PATH ||
+const CONFIGURED_QUESTION_BANK_PATH = process.env.QUESTION_BANK_PATH ||
   path.join(process.env.DATA_DIR || (process.env.RENDER ? "/var/data" : path.join(__dirname, "..", "data")), "question-bank.json");
+const FALLBACK_QUESTION_BANK_PATH = path.join(os.tmpdir(), "daily-mcq-question-bank.json");
+let activeQuestionBankPath = CONFIGURED_QUESTION_BANK_PATH;
 const JOB_SOURCES = [
   {
     name: "MyJobUpdates",
@@ -257,11 +260,11 @@ function normalizeSubjects(value) {
 function readQuestionBank() {
   ensureQuestionBankFile();
 
-  if (!fs.existsSync(QUESTION_BANK_PATH)) {
+  if (!fs.existsSync(activeQuestionBankPath)) {
     return { version: 1, updatedAt: new Date().toISOString(), notes: "", questions: [] };
   }
 
-  const raw = fs.readFileSync(QUESTION_BANK_PATH, "utf8");
+  const raw = fs.readFileSync(activeQuestionBankPath, "utf8");
   const data = JSON.parse(raw);
   return {
     version: data.version || 1,
@@ -272,12 +275,18 @@ function readQuestionBank() {
 }
 
 function ensureQuestionBankFile() {
-  if (fs.existsSync(QUESTION_BANK_PATH)) return;
+  if (fs.existsSync(activeQuestionBankPath)) return;
 
-  fs.mkdirSync(path.dirname(QUESTION_BANK_PATH), { recursive: true });
+  try {
+    fs.mkdirSync(path.dirname(activeQuestionBankPath), { recursive: true });
+  } catch (error) {
+    if (error.code !== "EACCES" && error.code !== "EROFS") throw error;
+    activeQuestionBankPath = FALLBACK_QUESTION_BANK_PATH;
+    fs.mkdirSync(path.dirname(activeQuestionBankPath), { recursive: true });
+  }
 
-  if (QUESTION_BANK_PATH !== DEFAULT_QUESTION_BANK_PATH && fs.existsSync(DEFAULT_QUESTION_BANK_PATH)) {
-    fs.copyFileSync(DEFAULT_QUESTION_BANK_PATH, QUESTION_BANK_PATH);
+  if (activeQuestionBankPath !== DEFAULT_QUESTION_BANK_PATH && fs.existsSync(DEFAULT_QUESTION_BANK_PATH)) {
+    fs.copyFileSync(DEFAULT_QUESTION_BANK_PATH, activeQuestionBankPath);
   }
 }
 
@@ -289,8 +298,8 @@ function writeQuestionBank(data) {
     questions: data.questions || []
   };
 
-  fs.mkdirSync(path.dirname(QUESTION_BANK_PATH), { recursive: true });
-  fs.writeFileSync(QUESTION_BANK_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  ensureQuestionBankFile();
+  fs.writeFileSync(activeQuestionBankPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   return next;
 }
 
